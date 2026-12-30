@@ -110,6 +110,7 @@ extern int textureArrayNDS[1];
 extern int InitGL();
 
 extern void sendTestLibNDSFIFO();
+extern FIL fLogger;
 
 #ifdef __cplusplus
 }

@@ -54,7 +54,7 @@ using namespace std;
 #include <vector>
 #include <fstream>
 #include <cmath>
-
+FIL fLogger;
 char somebuf[frameDSsize];	//use frameDSsize as the sender buffer size, any other size won't be sent.
 
 __attribute__((section(".dtcm")))
@@ -253,7 +253,7 @@ void WoopsiTemplate::startup(int argc, char **argv) {
 		
 		_controlsScreen->addGadget(_controlWindow3);
 		_controlWindow3->getClientRect(rect);
-		_RunToolchainGenericDSMB = new Button(rect.x, rect.y + 16 + 16 + 16 + 16, 120, 16, "Run TGDS-Multiboot");
+		_RunToolchainGenericDSMB = new Button(rect.x, rect.y + 16 + 16 + 16 + 16, 120, 16, "Power off.");
 		_RunToolchainGenericDSMB->setRefcon(20);
 		_controlWindow3->addGadget(_RunToolchainGenericDSMB);
 		_RunToolchainGenericDSMB->addGadgetEventHandler(this);
@@ -281,6 +281,8 @@ void WoopsiTemplate::startup(int argc, char **argv) {
 		TWLSetTouchscreenTWLMode();
 	}
 	
+	openLogger(&fLogger, "0:/ToolchainGenericDS-utils-logger.txt");
+	writeLogger("Program start. \n");
 	enableDrawing();	// Ensure Woopsi can now draw itself
 	redraw();			// Draw initial state
 }
@@ -508,6 +510,7 @@ void WoopsiTemplate::handleValueChangeEvent(const GadgetEventArgs& e) {
 					char debugBuf[256];
 					sprintf(debugBuf, "LZSS Compress OK: %s\n", targetLZSSFilenameOut.c_str());
 					_MultiLineTextBoxLogger->appendText(debugBuf);
+					writeLogger("LZSS Compress OK. \n");
 				}
 				break;
 
@@ -539,6 +542,7 @@ void WoopsiTemplate::handleValueChangeEvent(const GadgetEventArgs& e) {
 						}
 						_MultiLineTextBoxLogger->appendText(debugBuf);
 					}
+					writeLogger("LZSS Decompress OK. \n");
 				}
 				break;
 
@@ -549,9 +553,11 @@ void WoopsiTemplate::handleValueChangeEvent(const GadgetEventArgs& e) {
 					//Extract ARM7 and ARM9 bin
 					if(dumpARM7ARM9Binary((char*)currentFileChosen) == true){
 						_MultiLineTextBoxLogger->appendText("NDS/TWL Sections emitted correctly.");
+						writeLogger("Dump NDS sections OK. \n");
 					}
 					else{
 						_MultiLineTextBoxLogger->appendText("Invalid NDS/TWL Binary");
+						writeLogger("Dump NDS sections ERROR. \n");
 					}
 				}
 				break;
@@ -679,6 +685,7 @@ void WoopsiTemplate::handleClickEvent(const GadgetEventArgs& e) {
 			_MultiLineTextBoxLogger->removeText(0);
 			_MultiLineTextBoxLogger->moveCursorToPosition(0);
 			_MultiLineTextBoxLogger->appendText("[Idle Nifi]:Disconnected\n");	
+			writeLogger("[Idle Nifi]:Disconnected\n");
 		}	
 		break;
 		
@@ -686,6 +693,7 @@ void WoopsiTemplate::handleClickEvent(const GadgetEventArgs& e) {
 		case 3:{
 			switch_dswnifi_mode(dswifi_idlemode);		//IDLE: (single player)
 			switch_dswnifi_mode(dswifi_udpnifimode);	//UDP NIFI: Check readme
+			writeLogger("[UDP Nifi]:Connected\n");
 		}	
 		break;
 		
@@ -696,6 +704,7 @@ void WoopsiTemplate::handleClickEvent(const GadgetEventArgs& e) {
 			_MultiLineTextBoxLogger->removeText(0);
 			_MultiLineTextBoxLogger->moveCursorToPosition(0);
 			_MultiLineTextBoxLogger->appendText("[Local Nifi]:Connected\n");	
+			writeLogger("[Local Nifi]:Connected\n");
 		}	
 		break;
 		
@@ -762,11 +771,13 @@ void WoopsiTemplate::handleClickEvent(const GadgetEventArgs& e) {
 				char debugBuf[256];
 				sprintf(debugBuf, "Mic Recording ended: %s\n", recFile);
 				_MultiLineTextBoxLogger->appendText(debugBuf);
+				writeLogger("[Mic]:Stopped\n");
 			}
 			else{
 				startRecording(recFile);
 				_micRecord->setText("Mic Recording");
 				_MultiLineTextBoxLogger->appendText("Mic Recording started.\n");
+				writeLogger("[Mic]:Recording\n");
 			}
 		}
 		break;
@@ -787,6 +798,7 @@ void WoopsiTemplate::handleClickEvent(const GadgetEventArgs& e) {
 			}
 			_MultiLineTextBoxLogger->appendText("ARM7 Dump: Saved 0:/arm7.bin.\n");
 			TGDSARM9Free(ARM7Mem);
+			writeLogger("[ARM7]: payload dumped\n");
 		}	
 		break;
 
@@ -900,6 +912,7 @@ void WoopsiTemplate::handleClickEvent(const GadgetEventArgs& e) {
 			else{
 				_MultiLineTextBoxLogger->appendText("C++ Filesystem Test Failure.");
 			}
+			writeLogger("C++ Filesystem Test ran.\n");
 		}	
 		break;
 
@@ -944,6 +957,7 @@ void WoopsiTemplate::handleClickEvent(const GadgetEventArgs& e) {
 
 				_toggle2D3DMode->setText("Toggle: 3D Mode");
 				_MultiLineTextBoxLogger->appendText("Set to 2D Mode.\n");
+				writeLogger("Set to 2D Mode.\n");
 			}
 		}	
 		break;
@@ -960,6 +974,7 @@ void WoopsiTemplate::handleClickEvent(const GadgetEventArgs& e) {
 			_MultiLineTextBoxLogger->appendText(debugBuf);
 			sprintf(debugBuf, "%s\n", ARM9OutLog);
 			_MultiLineTextBoxLogger->appendText(ARM9OutLog);
+			writeLogger(ARM9OutLog);
 		}	
 		break;
 
@@ -997,6 +1012,7 @@ void WoopsiTemplate::handleClickEvent(const GadgetEventArgs& e) {
 
 			sprintf(deb, "%s emitted OK. (Count:%d)\n", fOut.c_str(),  keys.size());
 			_MultiLineTextBoxLogger->appendText(deb);
+			writeLogger(deb);
 		}
 		break;
 
@@ -1005,40 +1021,11 @@ void WoopsiTemplate::handleClickEvent(const GadgetEventArgs& e) {
 			
 			_MultiLineTextBoxLogger->removeText(0);
 			_MultiLineTextBoxLogger->moveCursorToPosition(0);
-			_MultiLineTextBoxLogger->appendText("Running ToolchainGenericDS-Multiboot");
-			//Default case use
-			char * TGDS_CHAINLOADEXEC = NULL;
-			char * TGDS_CHAINLOADTARGET = NULL;
-			char * TGDS_CHAINLOADCALLER = NULL;
-			if(__dsimode == true){
-				TGDS_CHAINLOADCALLER = "0:/ToolchainGenericDS-UnitTest.srl";
-				TGDS_CHAINLOADEXEC = "0:/ToolchainGenericDS-multiboot.srl";
-				TGDS_CHAINLOADTARGET = "0:/ToolchainGenericDS-multiboot.srl";
-			}
-			else{
-				TGDS_CHAINLOADCALLER = "0:/ToolchainGenericDS-UnitTest.nds";
-				TGDS_CHAINLOADEXEC = "0:/ToolchainGenericDS-multiboot.nds";
-				TGDS_CHAINLOADTARGET = "0:/ToolchainGenericDS-multiboot.nds";
-			}
-			char thisArgv[4][MAX_TGDSFILENAME_LENGTH];
-			memset(thisArgv, 0, sizeof(thisArgv));
-			strcpy(&thisArgv[0][0], TGDS_CHAINLOADCALLER);	//Arg0:	This Binary loaded
-			strcpy(&thisArgv[1][0], TGDS_CHAINLOADEXEC);	//Arg1:	NDS Binary to chainload through TGDS-MB
-			strcpy(&thisArgv[2][0], TGDS_CHAINLOADTARGET);	//Arg2: NDS Binary loaded from TGDS-MB	
-			strcpy(currentFileChosen, TGDS_CHAINLOADEXEC);
-			u32 * payload = getTGDSARM7VRAMCore();
-			
-			bool isTGDSTWLHomebrew = false;
-			if(isNTROrTWLBinary(currentFileChosen, &isTGDSTWLHomebrew) != notTWLOrNTRBinary){				
-				bool isCustomTGDSMalloc = true; //Provides WoopsiSDK-TGDS Multiboot compatibility
-				setTGDSMemoryAllocator(getWoopsiSDKToolchainGenericDSMultibootMemoryAllocatorSetup(isCustomTGDSMalloc));
-				if(TGDSMultibootRunNDSPayload(currentFileChosen, (u8*)payload, 0, (char*)&thisArgv) == false){ //should never reach here, nor even return true. Should fail it returns false
-					printfWoopsi("Invalid NDS/TWL Binary");
-					printfWoopsi("or you are in NTR mode trying to load a TWL binary.");
-					printfWoopsi("or you are missing the TGDS-multiboot payload in root path.");
-					printfWoopsi("Press (A) to continue.");
-				}
-			}
+			_MultiLineTextBoxLogger->appendText("Power off. ");
+			writeLogger("Power off. \n");
+			closeLogger();
+			shutdownNDSHardware();
+			shutdownNDSHardware();
 		}
 		break;
 	}
